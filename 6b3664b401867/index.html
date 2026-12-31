@@ -1,0 +1,60 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Veloza Store</title>
+<meta name="claude:search" content="Veloza is an online shop prototype. Browse and search products, fill a cart, order with UPI or cash on delivery, and add your own items. A simple product grid e-commerce store.">
+<style>
+:root{--bg:#f7f6f3;--card:#fff;--tx:#1c1b22;--mu:#6b6975;--ln:#ddd9e2;--ac:#5b2be0;--on:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#131218;--card:#1e1c26;--tx:#eeecf4;--mu:#a29fb0;--ln:#34313f;--ac:#a78bfa;--on:#17112b;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#131218;--card:#1e1c26;--tx:#eeecf4;--mu:#a29fb0;--ln:#34313f;--ac:#a78bfa;--on:#17112b;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,sans-serif}
+header,main{max-width:960px;margin:auto;padding:14px}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center}h1{margin:0 auto 0 0;color:var(--ac)}
+button,input,select,textarea,.btn{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:9px 12px}
+button,.btn{cursor:pointer;text-decoration:none;display:inline-block}.p{background:var(--ac);color:var(--on);border-color:var(--ac)}
+input,select,textarea{width:100%;margin:4px 0}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.c{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:10px;margin-bottom:10px}
+.im{aspect-ratio:1;display:grid;place-items:center;font-size:48px;background:var(--bg);border-radius:8px;overflow:hidden;cursor:pointer}.im img{width:100%;height:100%;object-fit:cover}
+.big{max-width:420px;margin:auto}small{color:var(--mu)}#msg{color:var(--ac);min-height:1.4em}
+</style></head><body>
+<header><h1>Veloza</h1><button data-v="shop">Shop</button><button data-v="cart">Cart (<span id="n">0</span>)</button><button data-v="add">Add items</button><button data-v="owner">Orders</button></header>
+<main><div id="msg" role="status"></div><div id="v"></div></main>
+<script>
+const $=s=>document.querySelector(s);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('vz_'+k))??d}catch(e){return d}};
+const save=(k,x)=>{try{localStorage.setItem('vz_'+k,JSON.stringify(x))}catch(e){say('Storage is full or blocked. This change may not be kept.')}};
+const say=t=>$('#msg').textContent=t;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let items=load('items',[]).filter(i=>![1,2,3].includes(i.id));
+let cart=load('cart',{}),orders=load('orders',[]),log=load('log',[]),upi=load('upi',''),view='shop',q='',cat='';
+const find=id=>items.find(i=>i.id==id);
+const lines=()=>Object.entries(cart).filter(([id])=>find(id)).map(([id,n])=>({...find(id),n}));
+const total=()=>lines().reduce((s,i)=>s+i.price*i.n,0);
+const pic=i=>`<div class="im" data-open="${i.id}">${i.img?`<img src="${esc(i.img)}" alt="${esc(i.name)}">`:i.e||'🛍️'}</div>`;
+const card=i=>`<div class="c">${pic(i)}<b>${esc(i.name)}</b><br>₹${i.price}<br><button class="p" data-buy="${i.id}">Add to cart</button></div>`;
+function grid(){const l=items.filter(i=>(!cat||i.cat===cat)&&i.name.toLowerCase().includes(q));$('#grid').innerHTML=l.map(card).join('')||'<p>No items found.</p>'}
+function render(){
+$('#n').textContent=lines().reduce((s,i)=>s+i.n,0);const v=$('#v');
+if(view==='shop'){v.innerHTML=`<input id="q" placeholder="Search items" value="${esc(q)}"><select id="cat"><option value="">All categories</option>${[...new Set(items.map(i=>i.cat))].map(c=>`<option ${c===cat?'selected':''}>${esc(c)}</option>`).join('')}</select><div class="g" id="grid"></div>`;grid()}
+else if(view==='cart'){v.innerHTML=!lines().length?'<p>Your cart is empty.</p>':lines().map(i=>`<div class="c"><b>${esc(i.name)}</b> ₹${i.price} × ${i.n} <button data-q="${i.id}" data-d="-1" aria-label="Less">−</button> <button data-q="${i.id}" data-d="1" aria-label="More">+</button></div>`).join('')+`<h2>Total ₹${total()}</h2><form id="order" class="c"><input name="name" placeholder="Full name" required><input name="phone" placeholder="Phone (10 digits)" pattern="[0-9]{10}" required><input name="email" type="email" placeholder="Email" required><textarea name="address" placeholder="Address" required></textarea><input name="pin" placeholder="PIN code" pattern="[0-9]{6}" required><select name="pay"><option>Cash on delivery</option><option>GPay / PhonePe (UPI)</option></select><button class="p">Place order</button></form>`}
+else if(view==='add'){v.innerHTML=`<form id="item" class="c"><h2>Add one item</h2><input name="name" placeholder="Item name" required><input name="price" type="number" min="1" placeholder="Price ₹" required><input name="cat" placeholder="Category" required><label>Photo <input name="photo" type="file" accept="image/*"></label><button class="p">Add item</button></form><form id="bulk" class="c"><h2>Add many at once</h2><small>One per line: name, price, category</small><textarea name="t" rows="5" placeholder="Cotton saree, 899, Fashion" required></textarea><button class="p">Add all</button></form><h2>My items</h2>${items.map(i=>`<div class="c">${esc(i.name)} ₹${i.price} <button data-del="${i.id}">Remove</button></div>`).join('')}`}
+else{v.innerHTML=`<form id="set" class="c"><label>Your UPI ID for payments<input name="upi" value="${esc(upi)}" placeholder="name@bank"></label><button>Save</button></form><h2>Orders</h2>${orders.map(o=>`<div class="c"><b>₹${o.total} · ${esc(o.pay)}</b><br>${esc(o.name)}, ${esc(o.phone)}, ${esc(o.email)}<br>${esc(o.address)} – ${esc(o.pin)}<br><small>${esc(o.what)} · ${esc(o.at)}</small></div>`).join('')||'<p>No orders yet.</p>'}<h2>Cart activity</h2>${log.map(t=>`<div><small>${esc(t)}</small></div>`).join('')||'<p>Nothing yet.</p>'}`}}
+function add(name,price,c,img){items.push({id:Date.now()+Math.random(),name,price,cat:c,img});save('items',items)}
+const shrink=f=>new Promise((ok,no)=>{const u=URL.createObjectURL(f),m=new Image();m.onload=()=>{const s=Math.min(1,600/Math.max(m.width,m.height)),c=document.createElement('canvas');c.width=m.width*s;c.height=m.height*s;c.getContext('2d').drawImage(m,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.75))};m.onerror=no;m.src=u});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-v],[data-buy],[data-open],[data-q],[data-del]');if(!t)return;const d=t.dataset;say('');
+if(d.v)view=d.v;
+else if(d.open){const i=find(d.open);view='item';render();$('#v').innerHTML=`<div class="big">${card(i)}<button data-v="shop">Back</button></div>`;return}
+else if(d.buy){cart[d.buy]=(cart[d.buy]||0)+1;log.unshift(`${find(d.buy).name} added to cart, ${new Date().toLocaleString()}`);save('cart',cart);save('log',log=log.slice(0,30));say('Added to cart');$('#n').textContent=lines().reduce((s,i)=>s+i.n,0);return}
+else if(d.q){cart[d.q]+=+d.d;if(cart[d.q]<1)delete cart[d.q];save('cart',cart)}
+else{items=items.filter(i=>i.id!=d.del);save('items',items)}
+render()});
+document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value.toLowerCase();grid()}if(e.target.id==='cat'){cat=e.target.value;grid()}});
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f));
+if(f.id==='item'){let img='';try{if(d.photo.size)img=await shrink(d.photo)}catch(x){say('That photo could not be read.');return}add(d.name,+d.price,d.cat,img);render();say('Item added')}
+else if(f.id==='bulk'){let n=0,bad=[];d.t.split('\n').filter(s=>s.trim()).forEach(s=>{const[a,p,c]=s.split(',').map(x=>x.trim());if(a&&+p>0){add(a,+p,c||'General');n++}else bad.push(s)});render();say(`Added ${n} items.${bad.length?' Skipped: '+bad.join(' | '):''}`)}
+else if(f.id==='set'){save('upi',upi=d.upi.trim());say('Saved')}
+else{const sum=total(),isUpi=d.pay.includes('UPI');orders.unshift({...d,total:sum,what:lines().map(i=>i.name+' × '+i.n).join(', '),at:new Date().toLocaleString()});save('orders',orders);cart={};save('cart',cart);render();say('Test order saved.');
+if(isUpi)$('#v').innerHTML=upi?`<div class="c">Pay ₹${sum} to <b>${esc(upi)}</b><br><a class="btn p" href="upi://pay?pa=${encodeURIComponent(upi)}&pn=Veloza&am=${sum}&cu=INR">Open UPI app</a></div>`:'<p>Add your UPI ID on the Orders page first.</p>'}});
+render();
+</script>
+</body></html>
